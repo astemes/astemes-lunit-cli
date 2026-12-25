@@ -68,6 +68,20 @@ The `-ClearIndex` flag may be used to override this behavior and re-use the inde
 |0|The tests were run. This is also the exit code when some of them failed, so use the report to find out if they passed|
 |Not 0|The tests could not be run, for example because of a missing file or an unknown argument. The output starts with `Error <code>:` and explains the error|
 
+### Following a Test Run
+
+LUnit CLI writes a line to the log file of the LabVIEW CLI each time a test case finishes, with its status and execution time:
+
+```
+Example Test Case.lvclass:Test Numeric Comparison.vi: Passed (0.002 s)
+Example Test Case.lvclass:Test Compare Paths.vi: Failed (0.001 s)
+```
+
+Set the path of the log file with `-LogFilePath` to follow the tests while they run.
+If a run hangs, the last line is the last test that finished, so the test that hangs is one that is not in the log yet.
+On Linux, the LabVIEW CLI copies the log to the console only when the operation is done, also with `-LogToConsole TRUE`.
+Use `-Verbosity Minimal` to leave these lines out.
+
 The LabVIEW CLI uses VI Server and by default it is configured to work on port 3363.
 You will need to make sure that the connection is not blocked by firewalls.
 As of version 1.6 of LUnit CLI, paths can be given as either relative or absolute.

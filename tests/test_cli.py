@@ -7,6 +7,7 @@ with its examples. The environment variables LabVIEWPath and LabVIEWPort select 
 """
 import os
 import pathlib
+import re
 import subprocess
 import sys
 import tempfile
@@ -63,6 +64,18 @@ class LUnitOperation(unittest.TestCase):
         cases = ET.parse(self.report).getroot().iter("testcase")
         return {case.get("name"): case.get("status") for case in cases}
 
+    @staticmethod
+    def progress(output):
+        """The test cases that were logged as finished, as {name: status}."""
+        before_end = output.partition("Operation output:")[0]
+        return dict(re.findall(r"^\S.*\.lvclass:(.+): (.+) \(\d+\.\d{3} s\)$", before_end, re.MULTILINE))
+
+    @staticmethod
+    def summary(output):
+        """The lines that the operation returned when it was done."""
+        after_start = output.partition("Operation output:")[2].strip().splitlines()
+        return [line.strip() for line in after_start if not line.endswith("operation succeeded.")]
+
     def test_passing_tests(self):
         path = self.examples / "Passing Test Case" / "Passing Test Case.lvclass"
         self.run_case("-Path", path, "-ReportPath", self.report, succeeds=True)
@@ -71,13 +84,27 @@ class LUnitOperation(unittest.TestCase):
     def test_failing_tests_are_reported_but_do_not_fail_the_call(self):
         path = self.examples / "Failing Test Case" / "Failing Test Case.lvclass"
         output = self.run_case("-ProjectPath", path, "-ReportPath", self.report, succeeds=True)
-        self.assertIn("Failing Test Case.lvclass:Test Failing.vi: Failed", output)
+        self.assertEqual(self.summary(output), ["Failing Test Case.lvclass:Test Failing.vi: Failed"])
         self.assertEqual(self.results(), {"Test Failing.vi": "Failed"})
 
     def test_all_arguments(self):
         self.run_case("-Path", self.examples, "-ReportPath", self.report, "-Parallel", "True",
                       "-TestRunners", "1", "-ClearIndex", "FALSE", "-CustomReports", "XML Report", succeeds=True)
         self.assertGreater(len(self.results()), 5)
+
+    def test_each_finished_test_is_logged(self):
+        output = self.run_case("-Path", self.examples, "-ReportPath", self.report, succeeds=True)
+        results = self.results()
+        self.assertEqual(self.progress(output), results)
+        # The returned text lists only the tests that did not pass.
+        not_passed = sorted(f"{name}: {status}" for name, status in results.items() if status != "Passed")
+        self.assertEqual(sorted(line.partition(".lvclass:")[2] for line in self.summary(output)), not_passed)
+
+    def test_minimal_verbosity_does_not_log_each_test(self):
+        output = self.run_case("-Path", self.examples, "-ReportPath", self.report, "-Verbosity", "Minimal",
+                               succeeds=True)
+        self.assertEqual(self.progress(output), {})
+        self.assertIn("Failing Test Case.lvclass:Test Failing.vi: Failed", output)
 
     def test_unknown_argument(self):
         output = self.run_case("-Path", self.examples, "-ReportPath", self.report, "-ClearIndx", "FALSE",
