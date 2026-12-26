@@ -1,0 +1,30 @@
+# Tests the operation in NI's LabVIEW container, so it needs no runner of our own.
+name: Linux Tests
+on: [pull_request]
+permissions:
+  contents: read
+concurrency:
+  group: linux-tests-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  IMAGE: nationalinstruments/labview:2026q3-linux
+  LABVIEW: /usr/local/natinst/LabVIEW-2026-64
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download LUnit
+        run: |
+          gh release download --repo astemes/astemes-lunit --pattern '*.vip' --output lunit.vip
+          unzip -q lunit.vip 'File Group 0/*' -d lunit
+        env:
+          GH_TOKEN: ${{ github.token }}
+      - name: Test the operation
+        # LUnit's files are copied in, because VIPM needs an activation to install packages.
+        run: |
+          docker run --rm -v "$PWD:/repo:ro" -e LabVIEWPath="$LABVIEW/labviewprofull" "$IMAGE" bash -c "
+            cp -r '/repo/lunit/File Group 0/.' '$LABVIEW/' &&
+            cp -r /repo/source /repo/tests /tmp/ &&
+            python3 /tmp/tests/test_cli.py"

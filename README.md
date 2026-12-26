@@ -54,9 +54,33 @@ The `-ClearIndex` flag may be used to override this behavior and re-use the inde
 |---|---|
 |<nobr>`-Path`</nobr>|Specifies the path to the project, class or library containing the Test Case classes to run. If you provide a directory, all tests within this directory or sub directories will be executed|
 |<nobr>`-Parallel`</nobr>|Specifies if tests are to be run in parallell. Valid values are  ``True`` or  ``False`` (case-insensitive) |
+|<nobr>`-TestRunners`</nobr>|Older alternative to `-Parallel`. Any number above 1 has the same effect as `-Parallel True` |
 |<nobr>`-ReportPath`</nobr>|The output path for the report file generated. The execution generates either a .txt-file or an .xml-file, based on the path specified. If using multiple report formats, the path may be given as a comma separated list where the ordering of the elements in the list match the plugin order used in the `-CustomReports` argument. Please note that when configuring reporting plugins using the `-CustomReports` argument, this path can be given as a single directory where reports are saved using the default name for each plugin. |
 |<nobr>`-ClearIndex`</nobr>|Clear the index and force LUnit to rediscover all tests. Default is ``True``. The index must be cleared to find new tests inherited for a Test Case. |
 |<nobr>`-CustomReports`</nobr>| If there are custom report plugins installed, these can be activated by providing them as a comma separated list. If this is left empty, the default plugin will be selected based on the given file extenssion. If any of the built-in reporting formats (`Text Report` or `XML Report`) should stil be active, they should be added to the list. |
+
+`LabVIEWCLI -OperationName LUnit -Help` prints the same list of arguments.
+
+### Exit Codes
+
+|Exit code|Meaning|
+|---|---|
+|0|The tests were run. This is also the exit code when some of them failed, so use the report to find out if they passed|
+|Not 0|The tests could not be run, for example because of a missing file or an unknown argument. The output starts with `Error <code>:` and explains the error|
+
+### Following a Test Run
+
+LUnit CLI writes a line to the log file of the LabVIEW CLI each time a test case finishes, with its status and execution time:
+
+```
+Example Test Case.lvclass:Test Numeric Comparison.vi: Passed (0.002 s)
+Example Test Case.lvclass:Test Compare Paths.vi: Failed (0.001 s)
+```
+
+Set the path of the log file with `-LogFilePath` to follow the tests while they run.
+If a run hangs, the last line is the last test that finished, so the test that hangs is one that is not in the log yet.
+On Linux, the LabVIEW CLI copies the log to the console only when the operation is done, also with `-LogToConsole TRUE`.
+Use `-Verbosity Minimal` to leave these lines out.
 
 The LabVIEW CLI uses VI Server and by default it is configured to work on port 3363.
 You will need to make sure that the connection is not blocked by firewalls.
@@ -80,6 +104,12 @@ LabVIEWCLI -OperationName LUnit \
 ```
 
 Installing the packages in one container, committing it to an image and running each test run in a new container from that image avoids connection errors (-350000) between the LabVIEW CLI and a LabVIEW instance that was started by VIPM.
+
+## Testing LUnit CLI Itself
+
+`tests/test_cli.py` runs the operation in `source` through `LabVIEWCLI` and checks exit codes, output and reports.
+It needs Python, LabVIEW and LUnit, and the environment variable `LabVIEWPath` with the path to the LabVIEW executable.
+GitHub Actions runs it in LabVIEW 2020 on every push, and in NI's LabVIEW 2026 container on every pull request.
 
 ## Capturing the Test Results
 
